@@ -28,6 +28,13 @@ jobs:
         with:
             python-version: 3.12
 
+      # Pin the JDK for the Spark tests (PySpark 4.x supports Java 17/21 only)
+      - name: Set up Java for Spark
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
       # Step 3: Install dependencies
       - name: Install dependencies and test group
         run: uv sync --no-dev --group test --all-extras
