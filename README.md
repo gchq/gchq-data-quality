@@ -139,6 +139,9 @@ For defining rules in YAML and running configs across multiple datasets, see the
 ### Spark dataframes
 
 The same approach is used in Spark dataframes, and with Spark you can also handle nested data.
+
+> **Note:** PySpark needs Java. Only **Java 21** is tested and known to work.
+
 ```python
 from pyspark.sql import SparkSession
 
