@@ -32,6 +32,12 @@ pip install gchq-data-quality[pyspark]
 This additionally installs:
 
 - **pyspark** (this is quite a large package, hence having it as an optional extra)
+- **pyarrow**
+
+#### Java version
+
+PySpark needs a Java runtime. Our Spark tests run (and pass) only on **Java 21**.
+Newer releases such as Java 25 do **not** currently work.
 
 ## Development Installation
 
