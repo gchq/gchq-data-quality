@@ -14,25 +14,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Full Python range on Linux; a single Python version on macOS/Windows.
+        os: [ubuntu-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        resolution-strategy: ["highest", "lowest"]
         include:
-            - os: ubuntu-latest
-              python-versions: ["3.11", "3.12", "3.13", "3.14"]
-              resolution-strategy: "highest"
-            - os: ubuntu-latest
-              python-versions: ["3.11", "3.12", "3.13", "3.14"]
-              resolution-strategy: "lowest"
             - os: macos-latest
-              python-versions: ["3.12"]
+              python-version: "3.12"
               resolution-strategy: "highest"
             - os: macos-latest
-              python-versions: ["3.12"]
+              python-version: "3.12"
               resolution-strategy: "lowest"
             - os: windows-latest
-              python-versions: ["3.12"]
+              python-version: "3.12"
               resolution-strategy: "highest"
             - os: windows-latest
-              python-versions: ["3.12"]
+              python-version: "3.12"
               resolution-strategy: "lowest"
+    name: ${{ matrix.os }} / py${{ matrix.python-version }} / ${{ matrix.resolution-strategy }}
     runs-on: ${{ matrix.os }}
 
 
@@ -60,6 +59,14 @@ jobs:
       run: uv run pytest --ignore=tests/spark/
 
     # Stage 2: Install pyspark run spark tests. Linux and MacOS only.
+    # Pin the JDK: runner images change their default Java over time, and
+    # PySpark 4.x only supports Java 17/21 (Java 25 breaks Arrow + Hadoop).
+    - name: Set up Java for Spark
+      if: matrix.os != 'windows-latest'  # Skip for Windows
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: "21"
     - name: Install Spark dependencies
       if: matrix.os != 'windows-latest'  # Skip for Windows
       run: uv sync --no-dev --group test --extra pyspark --locked
