@@ -404,6 +404,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#java-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Java version
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -673,6 +684,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#java-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Java version
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -754,7 +776,11 @@
 <p>This additionally installs:</p>
 <ul>
 <li><strong>pyspark</strong> (this is quite a large package, hence having it as an optional extra)</li>
+<li><strong>pyarrow</strong></li>
 </ul>
+<h4 id="java-version">Java version</h4>
+<p>PySpark needs a Java runtime. Our Spark tests run (and pass) only on <strong>Java 21</strong>.
+Newer releases such as Java 25 do <strong>not</strong> currently work.</p>
 <h2 id="development-installation">Development Installation</h2>
 <p>For local development, clone the repository and install the package in <strong>editable mode</strong>:</p>
 <ol>
