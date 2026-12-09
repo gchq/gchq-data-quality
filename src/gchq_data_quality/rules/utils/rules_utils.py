@@ -20,6 +20,28 @@ import pandas as pd
 from gchq_data_quality.errors import DQFunctionError
 
 
+def verify_index_is_unique(df: pd.DataFrame) -> bool:
+    """Verify that a DataFrame has a unique index (no duplicate labels).
+
+    For a Data Quality Audit, where we check the pass / fail against every record, we need a unique index in our
+    dataframe - otherwise it is unclear which record has passed, as we match on index.
+
+    Args:
+        df (pd.DataFrame): The DataFrame whose index is checked.
+
+    Raises:
+        ValueError: If the index contains duplicate labels.
+
+    Returns:
+        bool: Always True if no error is raised.
+    """
+    if not df.index.is_unique:
+        raise ValueError(
+            "DataFrame index must be unique. You could run df.reset_index() to achieve this."
+        )
+    return True
+
+
 def adjust_records_passed(records_passed: int, records_evaluated: int) -> int | None:
     """Adjusted records_passed to be None if records_evaluated is 0. This is by definition.
 

@@ -38,7 +38,7 @@ from gchq_data_quality.models import (
     DataQualityBaseModel,
     DataQualityDimension,
 )
-from gchq_data_quality.results.models import DataQualityResult
+from gchq_data_quality.results.models import DataQualityAuditResult, DataQualityResult
 from gchq_data_quality.rules.utils.rules_utils import (
     adjust_records_passed,
     calculate_pass_rate,
@@ -47,6 +47,7 @@ from gchq_data_quality.rules.utils.rules_utils import (
     extract_columns_from_expression,
     get_records_failed_ids,
     replace_na_values_pandas,
+    verify_index_is_unique,
 )
 
 
@@ -109,6 +110,77 @@ class BaseRule(DataQualityBaseModel, ABC):
         ..., description="The Dama dimension for each rule"
     )
 
+    def audit(
+        self, data_source: pd.DataFrame | SparkDataFrame
+    ) -> DataQualityAuditResult:
+        """
+        Audits this rule against the provided data source.
+
+        As evaluate(), but additionally returns a per-record record of which rows were
+        evaluated and which passed (True), failed (False) or were not evaluated (pd.NA).
+
+        Args:
+            data_source (pd.DataFrame | SparkDataFrame): The data to audit.
+
+        Returns:
+            DataQualityAuditResult: The DataQualityResult metrics plus per-record
+            evaluated / passed arrays.
+
+        Raises:
+            ValueError: If an unsupported data source is provided.
+            NotImplementedError: If a Spark DataFrame is provided (not yet supported).
+        """
+
+        if isinstance(data_source, pd.DataFrame):
+            return self._audit_in_pandas(data_source)
+        elif _has_pyspark and isinstance(data_source, SparkDataFrame):  # pyright: ignore[reportPossiblyUnboundVariable]
+            return self._audit_in_spark(data_source)  # pyright: ignore[reportArgumentType]
+        else:
+            raise ValueError(
+                "You must pass in either a pandas or spark dataframe."
+                "If you are passing in a spark dataframe, ensure these package are installed. pip install gchq-data-quality[pyspark]"
+                "our code will run even if these packages are not present."
+            )
+
+    def _audit_in_pandas(self, df: pd.DataFrame) -> DataQualityAuditResult:
+        """
+        Sketch: follows the same steps as _evaluate_in_pandas, but keeps the per-record masks
+        and aligns them to the index of the original (unfiltered) dataframe.
+
+        Args:
+            df (pd.DataFrame): The DataFrame to audit.
+
+        Returns:
+            DataQualityAuditResult: Summary metrics plus per-record audit arrays.
+        """
+
+        verify_index_is_unique(df)
+        # original_index = df.index
+
+        # 1. Same preparation as _evaluate_in_pandas
+        df = self._prepare_in_pandas(df)
+
+        # 2. Per-record masks on the filtered df
+        #    evaluated_mask = self._get_records_evaluated_mask_pandas(df)
+        #    passed_mask = self._replace_na_in_bool_mask(self._get_records_passed_mask_pandas(df))
+
+        # 3. Summary metrics, as per evaluate (records_evaluated, records_passed, pass_rate,
+        #    failed sample / ids), ideally by sharing code with _evaluate_in_pandas rather than duplicating it
+
+        # 4. Align to original_index: rows removed by self.filter were not evaluated
+        #    records_evaluated_audit = evaluated_mask.reindex(original_index, fill_value=False)
+        #    records_passed_audit = (evaluated_mask & passed_mask)  -> "boolean" dtype,
+        #        .where(evaluated_mask) to set non-evaluated to pd.NA, then reindex(original_index)
+
+        # 5. Build DataQualityAuditResult(**result fields, records_evaluated_audit=..., records_passed_audit=...)
+
+        raise NotImplementedError("_audit_in_pandas is only sketched so far")
+
+    def _audit_in_spark(self, spark_df: SparkDataFrame) -> DataQualityAuditResult:
+        raise NotImplementedError(
+            "audit() is not yet supported for Spark DataFrames, if the dataset is not too large, you could df = spark_df.toPandas() and then run rule.audit(df) "
+        )
+
     def evaluate(self, data_source: pd.DataFrame | SparkDataFrame) -> DataQualityResult:
         """
         Evaluates this rule against the provided data source.
@@ -141,6 +213,28 @@ class BaseRule(DataQualityBaseModel, ABC):
                 "our code will run even if these packages are not present."
             )
 
+    def _prepare_in_pandas(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Common preprocessing for _evaluate_in_pandas and _audit_in_pandas.
+
+        Checks the required columns exist, copies and subsets the dataframe, coerces data types
+        (warning if new nulls appear), replaces na_values with NA, then applies self.filter.
+
+        Args:
+            df (pd.DataFrame): The original DataFrame (not mutated).
+
+        Returns:
+            pd.DataFrame: A copied, subset, coerced and filtered DataFrame, retaining the original index labels.
+        """
+
+        columns_used = self._get_columns_used_pandas()
+        ensure_columns_exist_pandas(df, columns_used)
+        df = self._copy_and_subset_dataframe(df, columns_used)
+        # df now only contains the subset of columns required (by default, just df[field] and any in self.filter) and has been copied
+        df = self._handle_dataframe_coercion(df)
+        df = self._handle_na_values_pandas(df, columns_used, self.na_values)
+        return self._filter_dataframe(df)
+
     def _evaluate_in_pandas(self, df: pd.DataFrame) -> DataQualityResult:
         """
         Evaluates the rule against the provided DataFrame.
@@ -158,14 +252,7 @@ class BaseRule(DataQualityBaseModel, ABC):
             records evaluated, pass rate, and details of failed records if required.
         """
 
-        columns_used = self._get_columns_used_pandas()
-        ensure_columns_exist_pandas(df, columns_used)
-        df = self._copy_and_subset_dataframe(df, columns_used)
-        # df now only contains the subset of columns required (by default, just df[field] and any in self.filter) and has been copied
-
-        df = self._handle_dataframe_coercion(df)
-        df = self._handle_na_values_pandas(df, columns_used, self.na_values)
-        df = self._filter_dataframe(df)
+        df = self._prepare_in_pandas(df)
         # the defining logic in every rule is what records are passed and which are evaluated
         records_evaluated = self._get_records_evaluated_pandas(df)
         records_passed = self._get_records_passed_pandas(df)

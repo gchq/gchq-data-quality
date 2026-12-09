@@ -24,6 +24,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from pydantic import (
+    ConfigDict,
     Field,
     FieldSerializationInfo,
     ValidationInfo,
@@ -134,12 +135,10 @@ class DataQualityResult(DataQualityBaseModel):
     )
     rule_description: Any = Field(
         default=None,
-        description="Text, dict, or JSON string capturing rule logic or parameters used. If left blank, "
-        "all rule metadata will be JSON dumped into the field, allowing the rule to be reconstructed with "
-        "config = DataQualityConfig.from_report(my_data_quality_report)",
+        description="Human-readable rule description",
     )
     rule_data: str = Field(
-        description="A JSON dump of the rule information, such that it can be recreated"
+        description="A JSON dump of all rule metadata, allowing the rule to be reconstructed with config = DataQualityConfig.from_report(my_data_quality_report)."
     )
     records_failed_ids: list | None = Field(
         default=None,
@@ -252,6 +251,33 @@ class DataQualityResult(DataQualityBaseModel):
         else:
             limit = SampleConfig.RECORDS_FAILED_SAMPLE_SIZE
             self.records_failed_sample = records_failed[:limit]
+
+
+class DataQualityAuditResult(DataQualityResult):
+    """In addition to DataQualityResult, this class saves nullable boolean arrays to record
+    the pass (True), fail (False), not evaluated (pd.NA) for every record (row) in the data_source
+
+    Args:
+        DataQualityBaseModel (_type_): _description_
+
+    Raises:
+        ValueError: _description_
+        TypeError: _description_
+        TypeError: _description_
+        ValueError: _description_
+        ValueError: _description_
+
+    """
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+    records_evaluated_audit: pd.Series = Field(
+        ...,
+        description="A boolean mask for which records were evaluated by the rule. True = evaluted, False = not evaluated",
+    )
+    records_passed_audit: pd.Series = Field(
+        ...,
+        description="A nullable boolean mask for which records passed the rule (True = passed, False = failed, pd.NA = not evaluated)",
+    )
 
 
 class DataQualityReport(DataQualityBaseModel):
