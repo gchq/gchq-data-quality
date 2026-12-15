@@ -176,9 +176,9 @@ class UniquenessBaseRule(BaseRule):
 
         def pandas_mapper(pdf_iter: Iterator[pd.DataFrame]) -> Iterator[pd.DataFrame]:
             for pdf in pdf_iter:
+                # strict bool mask - null results are already False
                 filter_mask = evaluate_bool_expression(pdf, self.filter)  # type: ignore
-                # nullable boolean mask -> treat NA as False
-                yield pdf.loc[filter_mask.fillna(False)]
+                yield pdf.loc[filter_mask]
 
         return spark_df.mapInPandas(pandas_mapper, schema=output_schema)  # type: ignore
 

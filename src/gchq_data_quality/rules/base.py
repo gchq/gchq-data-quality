@@ -352,7 +352,9 @@ class BaseRule(DataQualityBaseModel, ABC):
 
         records_evaluated_mask = self._get_records_evaluated_mask_pandas(df)
 
-        return records_evaluated_mask.sum()
+        # avoid the typing error as sum can return a float although with a bool mask
+        # this won't happen
+        return int(records_evaluated_mask.sum())
 
     def _get_records_passed_pandas(self, df: pd.DataFrame) -> int:
         """
