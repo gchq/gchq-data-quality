@@ -21,8 +21,7 @@ def prepare_dataframe(rule: BaseRule, df: pd.DataFrame) -> pd.DataFrame:
     """Same preparation steps _evaluate_in_pandas runs before it builds the masks
     (subset + copy, coercion, na_values, filter).
 
-    If _prepare_in_pandas is extracted into BaseRule (as on the audit branch), replace this with
-    rule._prepare_in_pandas(df) so the test can't drift from the real pipeline."""
+    returns the coerced and filtered dataframe"""
 
     columns_used = rule._get_columns_used_pandas()
     df = rule._copy_and_subset_dataframe(df, columns_used)
