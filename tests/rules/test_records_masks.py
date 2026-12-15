@@ -33,8 +33,7 @@ def prepare_dataframe(rule: BaseRule, df: pd.DataFrame) -> pd.DataFrame:
 def assert_strict_bool_mask(
     mask: pd.Series, expected: list[bool], mask_name: str
 ) -> None:
-    """Checks the dtype first: comparing a 'boolean' mask containing pd.NA against a list raises
-    an ambiguous truth value TypeError, which would hide the real problem."""
+    """Checks we have a bool mask, and values match expected"""
 
     assert (
         mask.dtype == bool
