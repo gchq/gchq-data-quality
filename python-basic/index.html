@@ -1184,11 +1184,17 @@ Add to report:
 <span class="n">FINAL_REPORT</span><span class="o">.</span><span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">consistency_result2</span><span class="p">)</span>
 </code></pre></div></p>
 <h4 id="handling-nulls">Handling Nulls</h4>
-<p><code>skip_if_null</code> can be <code>"any"</code> (default), <code>"all"</code>, or <code>"never"</code>.</p>
+<p><code>skip_if_null</code> controls which records are skipped (not evaluated) when the columns used in the rule contain nulls:</p>
+<ul>
+<li><code>"all"</code> (default): skip a record only if <strong>all</strong> of the columns used are null.</li>
+<li><code>"any"</code>: skip a record if <strong>any</strong> of the columns used are null.</li>
+<li><code>"never"</code>: evaluate every record.</li>
+</ul>
 <div class="highlight"><pre><span></span><code><span class="n">consistency_rule</span><span class="o">.</span><span class="n">skip_if_null</span> <span class="o">=</span> <span class="s2">&quot;never&quot;</span>
 <span class="n">never_skip_result</span> <span class="o">=</span> <span class="n">consistency_rule</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Pass rate with nulls included: </span><span class="si">{</span><span class="n">never_skip_result</span><span class="o">.</span><span class="n">pass_rate</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 </code></pre></div>
+<p>If an evaluated record's expression returns null rather than <code>True</code> / <code>False</code> (e.g. <code>`name`.str.startswith("Mr")</code> on a null name), it is treated as <code>False</code> and the record <strong>fails</strong>. To make this explicit in string methods, pass <code>na=False</code>, e.g. <code>`name`.str.contains("abc", na=False)</code>. Avoid <code>.astype("bool")</code> in expressions, as a null stored as <code>NaN</code> becomes <code>True</code>.</p>
 <h3 id="25-timeliness-rules">2.5 Timeliness Rules</h3>
 <p>Check if dates fall inside certain ranges (inclusively). If no time-zone is provided it will assume UTC.</p>
 <p>You can pass in strings or datetime objects.</p>
@@ -1286,7 +1292,7 @@ If left blank / None it replaces with -infinity (min_value) or +infinity (max_va
 </code></pre></div>
 <h3 id="using-the-filter">Using the filter</h3>
 <p>Every rule will take a <code>filter</code> expression, using the same language as the pandas eval syntax you use in the consistency rule.
-Note that filtering happens <em>after</em> na_values are replaced with NULL.</p>
+Note that filtering happens <em>after</em> na_values are replaced with NULL. Rows where the filter returns null (rather than <code>True</code> / <code>False</code>) are excluded, so they are not counted in <code>records_evaluated</code>.</p>
 <p><div class="highlight"><pre><span></span><code><span class="n">filtered_accuracy</span> <span class="o">=</span> <span class="n">ValuesMatchList</span><span class="p">(</span>
     <span class="n">field</span><span class="o">=</span><span class="s2">&quot;category&quot;</span><span class="p">,</span> <span class="n">valid_values</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;A&quot;</span><span class="p">,</span> <span class="s2">&quot;B&quot;</span><span class="p">,</span> <span class="s2">&quot;C&quot;</span><span class="p">,</span> <span class="s2">&quot;D&quot;</span><span class="p">],</span> <span class="nb">filter</span><span class="o">=</span><span class="s2">&quot;`score` &gt; 0&quot;</span>
 <span class="p">)</span>

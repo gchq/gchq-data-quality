@@ -2427,7 +2427,9 @@ the metrics and diagnostics of the rule evaluation.</p>
         <p>Rule for evaluating data consistency based on boolean expressions (with an optional condition).</p>
 <p>Preferred alias for <code>ConsistencyRule</code>. Expressions may use any valid Pandas eval syntax
 that returns a boolean result. Backticks are required around all column names.
-Nulls and additional na_values are handled according to the skip policy.</p>
+Nulls and additional na_values are handled according to the skip policy.
+If an evaluated record's expression returns null (e.g. a <code>.str</code> method on a null value), it is
+treated as False, so the record fails. Use <code>na=False</code> on string methods to make this explicit.</p>
 
 
 <p><span class="doc-section-title">Attributes:</span></p>
