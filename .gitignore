@@ -45,3 +45,4 @@ scripts/test_null_behaviour.py
 
 dev_notebooks/
 .continue/
+.env
