@@ -20,7 +20,7 @@
 
 # ---------------- ValidityRegex ----------------
 
-- description: regex - object dtype with None returns strict bool (currently object dtype with None/NaN)
+- description: regex - object dtype with None returns strict bool
   inputs:
     df:
       x: ["a1", null, "b2"]
@@ -35,7 +35,7 @@
     records_passed_mask: [true, false, false]
     records_evaluated_mask: [true, false, true]
 
-- description: regex - nullable string dtype returns strict bool (currently boolean with NA)
+- description: regex - nullable string dtype returns strict bool
   inputs:
     df:
       x: ["a1", null, "b2"]
@@ -63,7 +63,7 @@
     records_passed_mask: [true, false, false]
     records_evaluated_mask: [true, false, true]
 
-- description: regex - numpy float64 numbers coerced to string returns strict bool (currently object dtype with None)
+- description: regex - numpy float64 numbers coerced to string returns strict bool
   inputs:
     df:
       x: [12.0, null, 7.0]
@@ -76,7 +76,7 @@
     records_passed_mask: [true, false, false]
     records_evaluated_mask: [true, false, true]
 
-- description: regex - nullable Int64 numbers are coerced to string (currently raises AttributeError on .str)
+- description: regex - nullable Int64 numbers are coerced to string
   inputs:
     df:
       x: [12, null, 7]
@@ -91,7 +91,7 @@
     records_passed_mask: [true, false, false]
     records_evaluated_mask: [true, false, true]
 
-- description: regex - nullable Float64 numbers are coerced to string (currently raises AttributeError on .str)
+- description: regex - nullable Float64 numbers are coerced to string
   inputs:
     df:
       x: [12.5, null, 7.5]
@@ -122,7 +122,7 @@
     records_passed_mask: [true, false, true, false]
     records_evaluated_mask: [true, false, true, true]
 
-- description: numerical range - nullable Int64 with NA (currently boolean with NA)
+- description: numerical range - nullable Int64 with NA
   inputs:
     df:
       x: [1, null, 5, 20]
@@ -138,7 +138,7 @@
     records_passed_mask: [true, false, true, false]
     records_evaluated_mask: [true, false, true, true]
 
-- description: numerical range - nullable Float64 with NA (currently boolean with NA)
+- description: numerical range - nullable Float64 with NA
   inputs:
     df:
       x: [1.0, null, 5.0, 20.0]
@@ -154,7 +154,7 @@
     records_passed_mask: [true, false, true, false]
     records_evaluated_mask: [true, false, true, true]
 
-- description: numerical range - pyarrow int64 with null (currently bool[pyarrow] with NA)
+- description: numerical range - pyarrow int64 with null
   inputs:
     df:
       x: [1, null, 5, 20]
@@ -170,7 +170,7 @@
     records_passed_mask: [true, false, true, false]
     records_evaluated_mask: [true, false, true, true]
 
-- description: numerical range - nullable string dtype of numbers coerced to numeric (currently boolean with NA)
+- description: numerical range - nullable string dtype of numbers coerced to numeric
   inputs:
     df:
       x: ["1", null, "5", "abc"]
@@ -191,7 +191,7 @@
 # expression touches a null in a nullable column. NA should resolve to False (same as numpy NaN semantics),
 # so a null in the expression is a FAIL when the row is evaluated (skip_if_null = never / all).
 
-- description: consistency - numpy float64, skip_if_null never, strict bool (currently boolean dtype, no NA values)
+- description: consistency - numpy float64, skip_if_null never, strict bool
   inputs:
     df:
       x: [1, null, 5, 20]
@@ -205,7 +205,7 @@
     records_passed_mask: [false, false, false, true]
     records_evaluated_mask: [true, true, true, true]
 
-- description: consistency - nullable Int64, skip_if_null never, NA comparison is False (currently NA)
+- description: consistency - nullable Int64, skip_if_null never, NA comparison is False
   inputs:
     df:
       x: [1, null, 5, 20]
@@ -239,7 +239,7 @@
     records_passed_mask: [false, false, false, true]
     records_evaluated_mask: [true, false, false, true]
 
-- description: consistency if/then - numpy float64, skip_if_null never, strict bool (currently boolean dtype, no NA values)
+- description: consistency if/then - numpy float64, skip_if_null never, strict bool
   inputs:
     df:
       x: [1, null, 5, 20]
@@ -255,7 +255,7 @@
     records_passed_mask: [false, false, true, true]
     records_evaluated_mask: [true, true, false, true]
 
-- description: consistency if/then - nullable Int64, skip_if_null never, NA in 'if' means not evaluated (currently evaluated mask is NA)
+- description: consistency if/then - nullable Int64, skip_if_null never, NA in 'if' means not evaluated
   inputs:
     df:
       x: [1, null, 5, 20]
@@ -274,7 +274,7 @@
     records_passed_mask: [false, false, true, true]
     records_evaluated_mask: [true, true, false, true]
 
-- description: consistency if/then - nullable Int64, skip_if_null all, NA in 'if' means not evaluated (currently evaluated mask is NA)
+- description: consistency if/then - nullable Int64, skip_if_null all, NA in 'if' means not evaluated
   inputs:
     df:
       x: [1, null, 5, 20]
@@ -295,7 +295,7 @@
 
 # ---------------- Accuracy ----------------
 
-- description: accuracy - nullable Int64 returns strict bool (currently boolean dtype, no NA values)
+- description: accuracy - nullable Int64 returns strict bool
   inputs:
     df:
       x: [1, null, 5, 20]
@@ -310,7 +310,7 @@
     records_passed_mask: [true, false, true, false]
     records_evaluated_mask: [true, false, true, true]
 
-- description: accuracy inverse - nullable Int64 returns strict bool (currently boolean dtype, no NA values)
+- description: accuracy inverse - nullable Int64 returns strict bool
   inputs:
     df:
       x: [1, null, 5, 20]
