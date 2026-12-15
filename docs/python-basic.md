@@ -213,7 +213,7 @@ The **ValuesMatchRelativeTimeBounds** checks whether a date column falls within 
     - Allowed time window before/after reference.
     - Such that your start boundary is `reference_date + start_timedelta`, and end boundary is `reference_date + end_timedelta`.
     - So a negative `start_timedelta` is needed to set a boundary before the `reference date`.
-    - Accepts `timedelta(days=5)`, `'5d'`, `'P5D'`, `'+6h'`, etc.
+    - Accepts `timedelta(days=5)`, `'5d'` or ISO8601 duration strings `'P5D' (5 days)`, `'PT6H' (6 hours)`, etc.
     - `'0d'` or `timedelta(0)` means your boundary is equal to the `reference_date` (or corresponding value in the `reference_column`)
 
 
@@ -241,7 +241,7 @@ timeliness_relative_rule = ValuesMatchRelativeTimeBounds(
     field="date",
     reference_date="2023-01-01",
     start_timedelta='-5d',      # 5 days before
-    end_timedelta='+6h',        # up to 6 hours after
+    end_timedelta='PT6H',        # up to 6 hours after
 )
 ```
 
