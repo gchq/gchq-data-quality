@@ -12,14 +12,31 @@ Note:
     the models and configuration classes that orchestrate data quality evaluation.
 """
 
+from typing import Any
+
+import numpy as np
 import pandas as pd
 
 from gchq_data_quality.globals import SampleConfig
 
 
+def _coerce_missing_value(value: Any) -> Any:  # noqa: ANN401
+    """Copy nested sample values, replacing missing scalars with None."""
+    if isinstance(value, dict):
+        return {key: _coerce_missing_value(item) for key, item in value.items()}
+    if isinstance(value, np.ndarray):
+        return _coerce_missing_value(value.tolist())
+    if isinstance(value, list | tuple):
+        return [_coerce_missing_value(item) for item in value]
+    if pd.api.types.is_scalar(value) and pd.isna(value):
+        return None
+    return value
+
+
 def coerce_nan_to_none(records_failed_sample: list[dict]) -> list[dict]:
     """To avoid JSON serialisation errors, we need to remove pd.NaT and np.Nan
-    in the records_failed_sample values
+    in the records_failed_sample values, including inside nested lists, tuples,
+    dicts and numpy arrays.
 
     Such that [{"columnA" : nan}] -> [{"columnA" : None}]
 
@@ -27,15 +44,13 @@ def coerce_nan_to_none(records_failed_sample: list[dict]) -> list[dict]:
         records_failed_sample (list[dict]): The records_failed_sample value from within a DataQualityResult
 
     Returns:
-        list[dict]: A modified records_failed_sample list with any value that is pd.isna() coerced to None
+        list[dict]: A new records_failed_sample list with any missing value coerced to None.
+            The input is not mutated.
     """
-
-    for _dict in records_failed_sample:
-        for key, value in _dict.items():
-            if pd.isna(value):
-                _dict[key] = None
-
-    return records_failed_sample
+    return [
+        {key: _coerce_missing_value(value) for key, value in row.items()}
+        for row in records_failed_sample
+    ]
 
 
 def _dedupe_and_drop_na(series: pd.Series) -> pd.Series:
