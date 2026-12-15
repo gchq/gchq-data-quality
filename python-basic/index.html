@@ -1220,7 +1220,7 @@ record comes from another column in the same row in the dataset.</li>
 <li>Allowed time window before/after reference.</li>
 <li>Such that your start boundary is <code>reference_date + start_timedelta</code>, and end boundary is <code>reference_date + end_timedelta</code>.</li>
 <li>So a negative <code>start_timedelta</code> is needed to set a boundary before the <code>reference date</code>.</li>
-<li>Accepts <code>timedelta(days=5)</code>, <code>'5d'</code>, <code>'P5D'</code>, <code>'+6h'</code>, etc.</li>
+<li>Accepts <code>timedelta(days=5)</code>, <code>'5d'</code> or ISO8601 duration strings <code>'P5D' (5 days)</code>, <code>'PT6H' (6 hours)</code>, etc.</li>
 <li><code>'0d'</code> or <code>timedelta(0)</code> means your boundary is equal to the <code>reference_date</code> (or corresponding value in the <code>reference_column</code>)</li>
 </ul>
 </li>
@@ -1243,7 +1243,7 @@ record comes from another column in the same row in the dataset.</li>
     <span class="n">field</span><span class="o">=</span><span class="s2">&quot;date&quot;</span><span class="p">,</span>
     <span class="n">reference_date</span><span class="o">=</span><span class="s2">&quot;2023-01-01&quot;</span><span class="p">,</span>
     <span class="n">start_timedelta</span><span class="o">=</span><span class="s1">&#39;-5d&#39;</span><span class="p">,</span>      <span class="c1"># 5 days before</span>
-    <span class="n">end_timedelta</span><span class="o">=</span><span class="s1">&#39;+6h&#39;</span><span class="p">,</span>        <span class="c1"># up to 6 hours after</span>
+    <span class="n">end_timedelta</span><span class="o">=</span><span class="s1">&#39;PT6H&#39;</span><span class="p">,</span>        <span class="c1"># up to 6 hours after</span>
 <span class="p">)</span>
 </code></pre></div></p>
 <p><strong>3. Compare against another column (per-row):</strong>
