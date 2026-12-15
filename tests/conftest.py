@@ -152,7 +152,8 @@ def assert_dq_result_matches_expected(
 def load_yaml_test_data(yaml_path: Path) -> list:
     """Load and validate a YAML test data file.
 
-    Converts {col_name : [1,2,3,4]} dictionaries to dataframes assuming they have a 'df' key
+    Converts {col_name : [1,2,3,4]} dictionaries to dataframes assuming they have a 'df' key.
+    An optional 'df_dtypes' key ({col_name : dtype}) is popped and applied to that dataframe with astype().
     Checks some high level formatting in the YAML file
     """
     with open(yaml_path) as f:
@@ -178,15 +179,23 @@ def load_yaml_test_data(yaml_path: Path) -> list:
             )
 
         # Only auto-convert an input key exactly called 'df' to a DataFrame
+        df_dtypes = case["inputs"].pop("df_dtypes", None)
         if "df" in case["inputs"]:
             df_data = case["inputs"]["df"]
             if isinstance(df_data, dict):  # column name → values
                 df_input = pd.DataFrame(df_data)
+                if df_dtypes:
+                    # optional {column: dtype} e.g. {x: Int64}, to test nullable / pyarrow dtypes
+                    df_input = df_input.astype(df_dtypes)
                 case["inputs"]["df"] = df_input
             else:
                 raise ValueError(
                     f"'df' in case #{i} of {yaml_path.name} must be a dict of columns → values."
                 )
+        elif df_dtypes:
+            raise ValueError(
+                f"'df_dtypes' in case #{i} of {yaml_path.name} requires a 'df' input."
+            )
 
         validated_cases.append(case)
 

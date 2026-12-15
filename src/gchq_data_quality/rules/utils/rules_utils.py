@@ -134,34 +134,64 @@ def get_records_failed_ids(
     return []
 
 
+_BOOL_EXPRESSION_HELP = (
+    "The expression must return True / False for every row, e.g. `x` > 3, `x` == `y`, `x`.isna(). "
+    "For string methods on a column containing nulls, pass na=False, e.g. `col`.str.contains('abc', na=False). "
+    "Avoid .astype('bool'): a null stored as NaN becomes True."
+)
+
+
+def _is_object_series_of_bools(series: pd.Series) -> bool:
+    """True if an object dtype Series only holds bools or nulls, e.g.
+    [True, None, False]"""
+
+    non_null = series.dropna()
+    return bool(non_null.map(lambda v: isinstance(v, (bool | np.bool_))).all())
+
+
 def evaluate_bool_expression(df: pd.DataFrame, expression: str) -> pd.Series:
-    """Evaluate a boolean expression on a DataFrame, returning a nullable boolean Series.
+    """Evaluate a boolean expression on a DataFrame, returning a strict bool Series.
+
+    Nulls in the result (pd.NA from nullable comparisons such as Int64 > 3, or None / NaN from
+    string methods on object columns) mean 'unknown' and are returned as False, matching
+    numpy NaN comparison semantics. This happens only after the result is validated as boolean,
+    so a non-boolean expression (e.g. `x`.mean(), `x` + 1) is still rejected rather than coerced.
 
     Args:
         df (pd.DataFrame): The input DataFrame.
         expression (str): Boolean expression to evaluate (e.g. '`a` > 3 & `b` == "higher than 3"').
 
     Returns:
-        pd.Series: A pandas Series of dtype 'boolean', reflecting the result.
+        pd.Series: A pandas Series of numpy bool dtype, aligned to df.index, with no nulls.
 
     Raises:
-        DQFunctionError: If the expression does not evaluate to a boolean Series, or fails to execute.
+        DQFunctionError: If the expression fails to execute, or does not evaluate to a boolean Series.
     """
     try:
         result = df.eval(expression)
-
-        # Ensure result is a pd.Series of boolean dtype
-        if not (
-            isinstance(result, pd.Series) and pd.api.types.is_bool_dtype(result.dtype)
-        ):
-            raise DQFunctionError(
-                f"Expression '{expression}' does not evaluate to a boolean Series. "
-                f"Examples: x > 3, x == True. Returned type is {type(result)}"
-            )
-        # Convert to pandas nullable BooleanDtype (if not already)
-        return pd.Series(result, index=df.index, dtype="boolean")
     except Exception as e:
         raise DQFunctionError(f"Error evaluating expression '{expression}': {e}") from e
+
+    if not isinstance(result, pd.Series):
+        raise DQFunctionError(
+            f"Expression '{expression}' does not evaluate to a boolean Series, it returned a single "
+            f"value ({result}) rather than one value per row. {_BOOL_EXPRESSION_HELP}"
+        )
+
+    if result.dtype == object:
+        if not _is_object_series_of_bools(result):
+            raise DQFunctionError(
+                f"Expression '{expression}' does not evaluate to a boolean Series, it returned non-boolean "
+                f"values such as {result.dropna().head(3).tolist()}. {_BOOL_EXPRESSION_HELP}"
+            )
+    elif not pd.api.types.is_bool_dtype(result.dtype):
+        raise DQFunctionError(
+            f"Expression '{expression}' does not evaluate to a boolean Series, it returned dtype "
+            f"'{result.dtype}'. {_BOOL_EXPRESSION_HELP}"
+        )
+
+    # Null = unknown = not True. Safe to cast: every non-null value is already a real bool.
+    return pd.Series(result, index=df.index).fillna(False).astype(bool)
 
 
 def extract_backticked_fields(expression: str) -> list[str]:

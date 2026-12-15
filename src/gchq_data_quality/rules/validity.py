@@ -66,16 +66,19 @@ class ValidityRegexBaseRule(BaseRule):
         """coerce to a string for regex, we need to preserve NULL"""
         columns_to_coerce = [self.field]  # Not self.filter
 
+        # We need to turn the column into a string dtype so that any str.match() expressions work.
+        # astype(str, errors="ignore") doesn't keep NULL values instead turning them to 'None' or '<NA>'.
         df[columns_to_coerce] = df[columns_to_coerce].apply(
-            lambda col: col.where(col.isna(), col.astype(str))
+            lambda col: col.astype(object).map(str, na_action="ignore")
         )
+
         return df
 
     def _get_records_passed_mask_pandas(self, df: pd.DataFrame) -> pd.Series:
-        """Records pass if they match the regex"""
+        """Records pass if they match the regex. Returns a string bool series with no nulls"""
         passing_mask = df[self.field].str.match(self.regex_pattern)
 
-        return passing_mask
+        return passing_mask.fillna(False).astype(bool)
 
 
 class ValidityRegexRule(ValidityRegexBaseRule):
@@ -255,12 +258,13 @@ class ValidityNumericalRangeBaseRule(BaseRule):
         return df
 
     def _get_records_passed_mask_pandas(self, df: pd.DataFrame) -> pd.Series:
-        """records pass if they are between the min and max value"""
+        """records pass if they are between the min and max value.
+        Returns a strict bool series with no NULL values."""
 
         records_passed_mask = (df[self.field] >= self.min_value) & (
             df[self.field] <= self.max_value
         )
-        return records_passed_mask
+        return records_passed_mask.fillna(False).astype(bool)
 
 
 class ValidityNumericalRangeRule(ValidityNumericalRangeBaseRule):

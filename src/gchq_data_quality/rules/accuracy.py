@@ -43,8 +43,10 @@ class AccuracyBaseRule(BaseRule):
         """
         Determines the number of records that are one of valid_values,
         unless inverse = True, in which case the number that are NOT in valid_values
+        Returns a strict bool series with no NULL values (which are coerced to False)
         """
         accurate_mask = df[self.field].isin(self.valid_values)
+        accurate_mask = accurate_mask.fillna(False).astype(bool)
         if self.inverse:
             accurate_mask = ~accurate_mask
         return accurate_mask

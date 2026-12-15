@@ -79,6 +79,22 @@ def test_replace_na_values_pandas(replace_na_values_case: dict) -> None:
         assert actual_nulls == expected_n_null
 
 
+def test_evaluate_bool_expression(evaluate_bool_expression_case: dict) -> None:
+    """YAML-driven cases: a strict bool mask (nulls -> False) or a DQFunctionError."""
+    inputs, df = process_test_data_inputs_for_pandas(evaluate_bool_expression_case)
+    expression = inputs["inputs"]["expression"]
+    expected = inputs["expected"]
+
+    if "raises" in expected:
+        with pytest.raises(DQFunctionError, match=expected["raises"]):
+            evaluate_bool_expression(df, expression)
+    else:
+        result = evaluate_bool_expression(df, expression)
+        assert result.dtype == bool, f"expected numpy bool, got {result.dtype}"
+        assert result.index.equals(df.index)
+        assert result.tolist() == expected["mask"]
+
+
 def test_evaluate_bool_expression_non_boolean_output(test_df: pd.DataFrame) -> None:
     # Expression returns integers, not bools
     non_bool_expression = "`score` + 1"  # produces int output

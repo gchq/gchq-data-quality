@@ -1,0 +1,134 @@
+# Test cases for evaluate_bool_expression (rules/utils/rules_utils.py)
+#
+# The result must always be a strict numpy bool Series. Nulls in the result mean 'unknown' and
+# become False, but only after the result has been validated as boolean, so non-boolean
+# expressions (e.g. ones that give a nuemrical answer like lambda x: x + 1) are still rejected rather than silently coerced.
+#
+# Keys:
+#   inputs.df          column name -> values (converted to a DataFrame by conftest)
+#   inputs.df_dtypes   optional column name -> dtype string, applied with df.astype()
+#   inputs.expression  the pandas eval expression
+#   expected.mask      expected list of True/False, OR
+#   expected.raises    regex the DQFunctionError message must match
+
+# ---------------- Valid boolean results ----------------
+
+- description: numpy float64 comparison with NaN gives False
+  inputs:
+    df:
+      x: [1.0, null, 10.0]
+    expression: "`x` > 3"
+  expected:
+    mask: [false, false, true]
+
+- description: nullable Int64 comparison, NA becomes False (same as float64 case above)
+  inputs:
+    df:
+      x: [1, null, 10]
+    df_dtypes:
+      x: Int64
+    expression: "`x` > 3"
+  expected:
+    mask: [false, false, true]
+
+- description: nullable Int64 negated comparison, NA still False (not True)
+  inputs:
+    df:
+      x: [1, null, 10]
+    df_dtypes:
+      x: Int64
+    expression: "~(`x` > 3)"
+  expected:
+    mask: [true, false, false]
+
+- description: nullable Float64 two-column comparison, NA on either side becomes False
+  inputs:
+    df:
+      x: [1.0, null, 5.0, 20.0]
+      y: [2.0, 2.0, null, 2.0]
+    df_dtypes:
+      x: Float64
+      y: Float64
+    expression: "`x` > `y`"
+  expected:
+    mask: [false, false, false, true]
+
+- description: pyarrow int64 comparison, null becomes False
+  inputs:
+    df:
+      x: [1, null, 10]
+    df_dtypes:
+      x: int64[pyarrow]
+    expression: "`x` > 3"
+  expected:
+    mask: [false, false, true]
+
+- description: isna() on a nullable column (expression handles nulls itself)
+  inputs:
+    df:
+      x: [1, null, 10]
+    df_dtypes:
+      x: Int64
+    expression: "`x`.isna()"
+  expected:
+    mask: [false, true, false]
+
+- description: str.contains on object column with null, object result of bools accepted, null becomes False
+  inputs:
+    df:
+      host: ["port1", null, "web"]
+    df_dtypes:
+      host: object
+    expression: "`host`.str.contains('port')"
+  expected:
+    mask: [true, false, false]
+
+- description: str.contains with na=False on object column (recommended form)
+  inputs:
+    df:
+      host: ["port1", null, "web"]
+    df_dtypes:
+      host: object
+    expression: "`host`.str.contains('port', na=False)"
+  expected:
+    mask: [true, false, false]
+
+- description: str.contains on nullable string dtype, NA becomes False
+  inputs:
+    df:
+      host: ["port1", null, "web"]
+    df_dtypes:
+      host: string
+    expression: "`host`.str.contains('port')"
+  expected:
+    mask: [true, false, false]
+
+# ---------------- Rejected: not one boolean per row ----------------
+
+- description: aggregate returns a single value, rejected
+  inputs:
+    df:
+      x: [1, 5, 10]
+    expression: "`x`.mean()"
+  expected:
+    raises: "does not evaluate to a boolean Series, it returned a single value"
+
+- description: arithmetic on nullable Int64, rejected with dtype and help text in message
+  inputs:
+    df:
+      x: [1, null, 10]
+    df_dtypes:
+      x: Int64
+    expression: "`x` + 1"
+  expected:
+    raises: "does not evaluate to a boolean Series, it returned dtype 'Int64'"
+
+- description: object column of strings, rejected (not coerced by truthiness)
+  inputs:
+    df:
+      s: ["a", null, "b"]
+    df_dtypes:
+      s: object
+    expression: "`s`"
+  expected:
+    raises: "does not evaluate to a boolean Series, it returned non-boolean values"
