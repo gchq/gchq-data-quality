@@ -159,7 +159,7 @@ def evaluate_bool_expression(df: pd.DataFrame, expression: str) -> pd.Series:
 
     Args:
         df (pd.DataFrame): The input DataFrame.
-        expression (str): Boolean expression to evaluate (e.g. '`a` > 3 & `b` == "higher than 3"').
+        expression (str): Boolean expression to evaluate (e.g. '`a` > 3 & `b` == "group"').
 
     Returns:
         pd.Series: A pandas Series of numpy bool dtype, aligned to df.index, with no nulls.
