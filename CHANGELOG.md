@@ -26,6 +26,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 -
 
+## [1.2.3] - 2026-12-15
+
+### Fixed
+
+- Fixed `to_json()` / `to_dict()` raising `ValueError: The truth value of an array is ambiguous` when `records_failed_sample` contained list, tuple, dict or numpy array values (e.g. a `ValuesMatchExpression` on a list column). Missing values nested inside these are now converted to `None`.
+- Exporting a `DataQualityResult` no longer modifies its `records_failed_sample` in place.
+- Fixed `ValuesMatchExpression` if/then expressions on nullable columns (e.g. `Int64`) raising `ValueError: cannot convert float NaN to bool`. Null expression results are now consistently treated as `False` across all rules: the record fails the rule, or is excluded by a filter.
+
+### Changed
+
+- Clearer `DQFunctionError` messages when a `ValuesMatchExpression` or `filter` expression does not return a boolean per row (e.g. `` `x`.mean() ``, `` `x` + 1 ``), including tips such as using `na=False` with `.str` methods.
+
 ## [1.2.2] - 2026-07-27
 
 ### Fixed
@@ -102,6 +114,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [//]: # (### Deprecated)
 [//]: # (This is where existing but deprecated elements should be noted.)
 
+[1.2.3]: https://github.com/gchq/gchq-data-quality/releases/tag/v1.2.3
 [1.2.2]: https://github.com/gchq/gchq-data-quality/releases/tag/v1.2.2
 [1.2.1]: https://github.com/gchq/gchq-data-quality/releases/tag/v1.2.1
 [1.2.0]: https://github.com/gchq/gchq-data-quality/releases/tag/v1.2.0

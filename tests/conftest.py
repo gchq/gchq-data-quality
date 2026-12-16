@@ -9,6 +9,7 @@ Two top level keys are used when handling these cases.
 2. description - used by pytest as the id of the test
 3. expected - the expected value of the test (dictionary of key-value pairs)"""
 
+import importlib.util
 import json
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +23,10 @@ from gchq_data_quality.models import DamaFramework
 from gchq_data_quality.results.models import DataQualityReport, DataQualityResult
 
 DATA_DIR = Path(__file__).parent / "data"
+
+# pyarrow is only installed with the optional 'pyspark' extra. CI runs the pandas tests
+# without extras, so YAML cases using pyarrow dtypes (e.g. int64[pyarrow]) are skipped there.
+PYARROW_INSTALLED = importlib.util.find_spec("pyarrow") is not None
 
 # so we can test for exceptions in our test files by passing in strings
 EXCEPTION_MAP = {
@@ -152,7 +157,9 @@ def assert_dq_result_matches_expected(
 def load_yaml_test_data(yaml_path: Path) -> list:
     """Load and validate a YAML test data file.
 
-    Converts {col_name : [1,2,3,4]} dictionaries to dataframes assuming they have a 'df' key
+    Converts {col_name : [1,2,3,4]} dictionaries to dataframes assuming they have a 'df' key.
+    An optional 'df_dtypes' key ({col_name : dtype}) is popped and applied to that dataframe with astype().
+    Cases using pyarrow dtypes get a 'skip_reason' key (and no dataframe) if pyarrow is not installed.
     Checks some high level formatting in the YAML file
     """
     with open(yaml_path) as f:
@@ -178,15 +185,36 @@ def load_yaml_test_data(yaml_path: Path) -> list:
             )
 
         # Only auto-convert an input key exactly called 'df' to a DataFrame
+        df_dtypes = case["inputs"].pop("df_dtypes", None)
+
+        # Skip (rather than error) pyarrow dtype cases when pyarrow is not installed.
+        # This must happen here, as astype() below runs during pytest collection, so an
+        # ImportError would otherwise fail every test in the module, not just this case.
+        if (
+            df_dtypes
+            and not PYARROW_INSTALLED
+            and any("pyarrow" in str(dtype) for dtype in df_dtypes.values())
+        ):
+            case["skip_reason"] = "pyarrow not installed"
+            validated_cases.append(case)
+            continue
+
         if "df" in case["inputs"]:
             df_data = case["inputs"]["df"]
             if isinstance(df_data, dict):  # column name → values
                 df_input = pd.DataFrame(df_data)
+                if df_dtypes:
+                    # optional {column: dtype} e.g. {x: Int64}, to test nullable / pyarrow dtypes
+                    df_input = df_input.astype(df_dtypes)
                 case["inputs"]["df"] = df_input
             else:
                 raise ValueError(
                     f"'df' in case #{i} of {yaml_path.name} must be a dict of columns → values."
                 )
+        elif df_dtypes:
+            raise ValueError(
+                f"'df_dtypes' in case #{i} of {yaml_path.name} requires a 'df' input."
+            )
 
         validated_cases.append(case)
 
@@ -207,9 +235,18 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         fixture_name = yaml_file.stem + "_case"  # uniqueness.yml -> uniqueness_case
         if fixture_name in metafunc.fixturenames:
             cases = load_yaml_test_data(yaml_file)
-            metafunc.parametrize(
-                fixture_name, cases, ids=[case["description"] for case in cases]
-            )
+            params = [
+                pytest.param(
+                    case,
+                    id=case["description"],
+                    # e.g. pyarrow dtype cases when pyarrow is not installed
+                    marks=pytest.mark.skip(reason=case["skip_reason"])
+                    if "skip_reason" in case
+                    else (),
+                )
+                for case in cases
+            ]
+            metafunc.parametrize(fixture_name, params)
 
 
 @pytest.fixture

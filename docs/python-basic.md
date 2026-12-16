@@ -167,13 +167,19 @@ FINAL_REPORT.results.append(consistency_result2)
 
 #### Handling Nulls
 
-`skip_if_null` can be `"any"` (default), `"all"`, or `"never"`.
+`skip_if_null` controls which records are skipped (not evaluated) when the columns used in the rule contain nulls:
+
+- `"all"` (default): skip a record only if **all** of the columns used are null.
+- `"any"`: skip a record if **any** of the columns used are null.
+- `"never"`: evaluate every record.
 
 ```python
 consistency_rule.skip_if_null = "never"
 never_skip_result = consistency_rule.evaluate(df)
 print(f"Pass rate with nulls included: {never_skip_result.pass_rate}")
 ```
+
+If an evaluated record's expression returns null rather than `True` / `False` (e.g. `` `name`.str.startswith("Mr") `` on a null name), it is treated as `False` and the record **fails**. To make this explicit in string methods, pass `na=False`, e.g. `` `name`.str.contains("abc", na=False) ``. Avoid `.astype("bool")` in expressions, as a null stored as `NaN` becomes `True`.
 
 
 ### 2.5 Timeliness Rules
@@ -302,7 +308,7 @@ FINAL_REPORT.results.append(validity_numerical_range_result)
 ### Using the filter
 
 Every rule will take a `filter` expression, using the same language as the pandas eval syntax you use in the consistency rule.
-Note that filtering happens *after* na_values are replaced with NULL.
+Note that filtering happens *after* na_values are replaced with NULL. Rows where the filter returns null (rather than `True` / `False`) are excluded, so they are not counted in `records_evaluated`.
 
 ```python
 filtered_accuracy = ValuesMatchList(

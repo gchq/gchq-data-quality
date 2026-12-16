@@ -1,0 +1,386 @@
+# Contract tests for the per-record masks returned by each rule:
+#   _get_records_passed_mask_pandas    -> strict numpy bool, no NA / None / NaN
+#   _get_records_evaluated_mask_pandas -> strict numpy bool, no NA / None / NaN
+#
+# The masks should be identical regardless of the column dtype (numpy, nullable extension, pyarrow),
+# so several cases deliberately repeat the same data with a different `df_dtypes`.
+#
+# Keys:
+#   inputs.df         column name -> values (converted to a DataFrame by conftest)
+#   inputs.df_dtypes  optional column name -> dtype string, applied with df.astype() before running the rule
+#   inputs.rule       rule kwargs including `function`, built with config.RuleAdapter
+#   expected.records_passed_mask / records_evaluated_mask   lists of True/False, positionally matched
+#
+# Masks are taken on the prepared dataframe (after coercion, na_values and filter), i.e.
+#   d = rule._prepare_in_pandas(df); rule._get_records_passed_mask_pandas(d)
+#
+# The passed mask must be a definite True/False on every row, including rows that are not evaluated.
+# Its value on not-evaluated rows is not otherwise constrained (e.g. uniqueness / accuracy inverse can be True
+# on a null row) - it only ever counts when ANDed with the evaluated mask.
+
+# ---------------- ValidityRegex ----------------
+
+- description: regex - object dtype with None returns strict bool
+  inputs:
+    df:
+      x: ["a1", null, "b2"]
+    df_dtypes:
+      x: object
+    rule:
+      function: validity_regex
+      field: x
+      skip_if_null: any
+      regex_pattern: 'a'
+  expected:
+    records_passed_mask: [true, false, false]
+    records_evaluated_mask: [true, false, true]
+
+- description: regex - nullable string dtype returns strict bool
+  inputs:
+    df:
+      x: ["a1", null, "b2"]
+    df_dtypes:
+      x: string
+    rule:
+      function: validity_regex
+      field: x
+      skip_if_null: any
+      regex_pattern: 'a'
+  expected:
+    records_passed_mask: [true, false, false]
+    records_evaluated_mask: [true, false, true]
+
+- description: regex - pandas 3 default str dtype (control, already strict bool)
+  inputs:
+    df:
+      x: ["a1", null, "b2"]
+    rule:
+      function: validity_regex
+      field: x
+      skip_if_null: any
+      regex_pattern: 'a'
+  expected:
+    records_passed_mask: [true, false, false]
+    records_evaluated_mask: [true, false, true]
+
+- description: regex - numpy float64 numbers coerced to string returns strict bool
+  inputs:
+    df:
+      x: [12.0, null, 7.0]
+    rule:
+      function: validity_regex
+      field: x
+      skip_if_null: any
+      regex_pattern: '^1'
+  expected:
+    records_passed_mask: [true, false, false]
+    records_evaluated_mask: [true, false, true]
+
+- description: regex - nullable Int64 numbers are coerced to string
+  inputs:
+    df:
+      x: [12, null, 7]
+    df_dtypes:
+      x: Int64
+    rule:
+      function: validity_regex
+      field: x
+      skip_if_null: any
+      regex_pattern: '^1'
+  expected:
+    records_passed_mask: [true, false, false]
+    records_evaluated_mask: [true, false, true]
+
+- description: regex - nullable Float64 numbers are coerced to string
+  inputs:
+    df:
+      x: [12.5, null, 7.5]
+    df_dtypes:
+      x: Float64
+    rule:
+      function: validity_regex
+      field: x
+      skip_if_null: any
+      regex_pattern: '^1'
+  expected:
+    records_passed_mask: [true, false, false]
+    records_evaluated_mask: [true, false, true]
+
+# ---------------- ValidityNumericalRange ----------------
+
+- description: numerical range - numpy float64 with NaN (control, already strict bool)
+  inputs:
+    df:
+      x: [1.0, null, 5.0, 20.0]
+    rule:
+      function: validity_numerical_range
+      field: x
+      skip_if_null: any
+      min_value: 0
+      max_value: 10
+  expected:
+    records_passed_mask: [true, false, true, false]
+    records_evaluated_mask: [true, false, true, true]
+
+- description: numerical range - nullable Int64 with NA
+  inputs:
+    df:
+      x: [1, null, 5, 20]
+    df_dtypes:
+      x: Int64
+    rule:
+      function: validity_numerical_range
+      field: x
+      skip_if_null: any
+      min_value: 0
+      max_value: 10
+  expected:
+    records_passed_mask: [true, false, true, false]
+    records_evaluated_mask: [true, false, true, true]
+
+- description: numerical range - nullable Float64 with NA
+  inputs:
+    df:
+      x: [1.0, null, 5.0, 20.0]
+    df_dtypes:
+      x: Float64
+    rule:
+      function: validity_numerical_range
+      field: x
+      skip_if_null: any
+      min_value: 0
+      max_value: 10
+  expected:
+    records_passed_mask: [true, false, true, false]
+    records_evaluated_mask: [true, false, true, true]
+
+- description: numerical range - pyarrow int64 with null
+  inputs:
+    df:
+      x: [1, null, 5, 20]
+    df_dtypes:
+      x: int64[pyarrow]
+    rule:
+      function: validity_numerical_range
+      field: x
+      skip_if_null: any
+      min_value: 0
+      max_value: 10
+  expected:
+    records_passed_mask: [true, false, true, false]
+    records_evaluated_mask: [true, false, true, true]
+
+- description: numerical range - nullable string dtype of numbers coerced to numeric
+  inputs:
+    df:
+      x: ["1", null, "5", "abc"]
+    df_dtypes:
+      x: string
+    rule:
+      function: validity_numerical_range
+      field: x
+      skip_if_null: any
+      min_value: 0
+      max_value: 10
+  expected:
+    records_passed_mask: [true, false, true, false]
+    records_evaluated_mask: [true, false, true, false]
+
+# ---------------- Consistency ----------------
+# evaluate_bool_expression always returns pandas 'boolean' dtype, which carries NA when the
+# expression touches a null in a nullable column. NA should resolve to False (same as numpy NaN semantics),
+# so a null in the expression is a FAIL when the row is evaluated (skip_if_null = never / all).
+
+- description: consistency - numpy float64, skip_if_null never, strict bool
+  inputs:
+    df:
+      x: [1, null, 5, 20]
+      y: [2, 2, null, 2]
+    rule:
+      function: consistency
+      field: x
+      expression: "`x` > `y`"
+      skip_if_null: never
+  expected:
+    records_passed_mask: [false, false, false, true]
+    records_evaluated_mask: [true, true, true, true]
+
+- description: consistency - nullable Int64, skip_if_null never, NA comparison is False
+  inputs:
+    df:
+      x: [1, null, 5, 20]
+      y: [2, 2, null, 2]
+    df_dtypes:
+      x: Int64
+      y: Int64
+    rule:
+      function: consistency
+      field: x
+      expression: "`x` > `y`"
+      skip_if_null: never
+  expected:
+    records_passed_mask: [false, false, false, true]
+    records_evaluated_mask: [true, true, true, true]
+
+- description: consistency - nullable Int64, skip_if_null any, NA rows not evaluated and not passed
+  inputs:
+    df:
+      x: [1, null, 5, 20]
+      y: [2, 2, null, 2]
+    df_dtypes:
+      x: Int64
+      y: Int64
+    rule:
+      function: consistency
+      field: x
+      expression: "`x` > `y`"
+      skip_if_null: any
+  expected:
+    records_passed_mask: [false, false, false, true]
+    records_evaluated_mask: [true, false, false, true]
+
+- description: consistency if/then - numpy float64, skip_if_null never, strict bool
+  inputs:
+    df:
+      x: [1, null, 5, 20]
+      y: [2, 2, null, 2]
+    rule:
+      function: consistency
+      field: x
+      expression:
+        if: "`y` > 0"
+        then: "`x` > 3"
+      skip_if_null: never
+  expected:
+    records_passed_mask: [false, false, true, true]
+    records_evaluated_mask: [true, true, false, true]
+
+- description: consistency if/then - nullable Int64, skip_if_null never, NA in 'if' means not evaluated
+  inputs:
+    df:
+      x: [1, null, 5, 20]
+      y: [2, 2, null, 2]
+    df_dtypes:
+      x: Int64
+      y: Int64
+    rule:
+      function: consistency
+      field: x
+      expression:
+        if: "`y` > 0"
+        then: "`x` > 3"
+      skip_if_null: never
+  expected:
+    records_passed_mask: [false, false, true, true]
+    records_evaluated_mask: [true, true, false, true]
+
+- description: consistency if/then - nullable Int64, skip_if_null all, NA in 'if' means not evaluated
+  inputs:
+    df:
+      x: [1, null, 5, 20]
+      y: [2, 2, null, 2]
+    df_dtypes:
+      x: Int64
+      y: Int64
+    rule:
+      function: consistency
+      field: x
+      expression:
+        if: "`y` > 0"
+        then: "`x` > 3"
+      skip_if_null: all
+  expected:
+    records_passed_mask: [false, false, true, true]
+    records_evaluated_mask: [true, true, false, true]
+
+# ---------------- Accuracy ----------------
+
+- description: accuracy - nullable Int64 returns strict bool
+  inputs:
+    df:
+      x: [1, null, 5, 20]
+    df_dtypes:
+      x: Int64
+    rule:
+      function: accuracy
+      field: x
+      skip_if_null: any
+      valid_values: [1, 5]
+  expected:
+    records_passed_mask: [true, false, true, false]
+    records_evaluated_mask: [true, false, true, true]
+
+- description: accuracy inverse - nullable Int64 returns strict bool
+  inputs:
+    df:
+      x: [1, null, 5, 20]
+    df_dtypes:
+      x: Int64
+    rule:
+      function: accuracy
+      field: x
+      skip_if_null: any
+      valid_values: [1, 5]
+      inverse: true
+  expected:
+    records_passed_mask: [false, true, false, true]  # null row is True but not evaluated
+    records_evaluated_mask: [true, false, true, true]
+
+# ---------------- Controls: already strict bool, pin the behaviour ----------------
+
+- description: completeness - nullable Int64 (control)
+  inputs:
+    df:
+      x: [1, null, 5]
+    df_dtypes:
+      x: Int64
+    rule:
+      function: completeness
+      field: x
+      skip_if_null: never
+  expected:
+    records_passed_mask: [true, false, true]
+    records_evaluated_mask: [true, true, true]
+
+- description: uniqueness - nullable Int64 (control)
+  inputs:
+    df:
+      x: [1, null, 1, 5]
+    df_dtypes:
+      x: Int64
+    rule:
+      function: uniqueness
+      field: x
+      skip_if_null: any
+  expected:
+    records_passed_mask: [true, true, false, true]  # first null is 'unique' but not evaluated
+    records_evaluated_mask: [true, false, true, true]
+
+- description: timeliness static - null and unparseable dates (control)
+  inputs:
+    df:
+      d: ["2024-01-01", null, "not a date", "2024-06-01"]
+    rule:
+      function: timeliness_static
+      field: d
+      skip_if_null: any
+      start_date: "2024-01-01"
+      end_date: "2024-03-01"
+  expected:
+    records_passed_mask: [true, false, false, false]
+    records_evaluated_mask: [true, false, false, true]
+
+- description: timeliness relative - null reference_column value, skipped by skip_if_null any (control)
+  inputs:
+    df:
+      d: ["2024-01-01", "2024-01-15", null]
+      r: ["2024-02-01", null, "2024-02-01"]
+    rule:
+      function: timeliness_relative
+      field: d
+      skip_if_null: any
+      reference_column: r
+      start_timedelta: "-60d"
+  expected:
+    records_passed_mask: [true, false, false]
+    records_evaluated_mask: [true, false, false]

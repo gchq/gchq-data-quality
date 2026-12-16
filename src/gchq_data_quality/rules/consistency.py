@@ -18,6 +18,8 @@ class ConsistencyBaseRule(BaseRule):
 
     Expressions may use any valid Pandas eval syntax that returns a boolean result. Backticks are required around all column names.
     Nulls and additional na_values are handled according to the skip policy.
+    If an evaluated record's expression returns null (e.g. a `.str` method on a null value), it is
+    treated as False, so the record fails. Use `na=False` on string methods to make this explicit.
 
     Attributes:
         field (str): The column to check for consistency.
@@ -126,6 +128,8 @@ class ConsistencyRule(ConsistencyBaseRule):
 
     Expressions may use any valid Pandas eval syntax that returns a boolean result. Backticks are required around all column names.
     Nulls and additional na_values are handled according to the skip policy.
+    If an evaluated record's expression returns null (e.g. a `.str` method on a null value), it is
+    treated as False, so the record fails. Use `na=False` on string methods to make this explicit.
 
     Attributes:
         field (str): The column to check for consistency.
@@ -213,6 +217,8 @@ class ValuesMatchExpression(ConsistencyBaseRule):
     Preferred alias for ``ConsistencyRule``. Expressions may use any valid Pandas eval syntax
     that returns a boolean result. Backticks are required around all column names.
     Nulls and additional na_values are handled according to the skip policy.
+    If an evaluated record's expression returns null (e.g. a `.str` method on a null value), it is
+    treated as False, so the record fails. Use `na=False` on string methods to make this explicit.
 
     Attributes:
         field (str): The column to check for consistency.
